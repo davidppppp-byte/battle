@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>戰鬥陀螺熱血管理系統 - 3, 2, 1, Go Shoot!</title>
+  
+  <!-- 載入 Tailwind CSS 動態編譯器 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- 自訂 Tailwind 主題配置 (支援熱血電競動畫) -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          animation: {
+            'spin-slow': 'spin 6s linear infinite',
+            'pulse-fast': 'pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- 載入 React 18 與 Babel (讓瀏覽器能直接解析 JSX 語法) -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Google 字體：Roboto 與熱血黑體 -->
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+  
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Orbitron', sans-serif;
+    }
+    /* 仿霓虹光暈質感 */
+    .neon-border-red {
+      box-shadow: 0 0 15px rgba(239, 68, 68, 0.4);
+    }
+    .neon-border-blue {
+      box-shadow: 0 0 15px rgba(59, 130, 246, 0.4);
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-white min-h-screen selection:bg-red-500 selection:text-white pb-12 overflow-x-hidden">
+
+  <!-- React 渲染根節點 -->
+  <div id="root"></div>
+
+  <!-- React 應用程式核心程式碼 -->
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // ==========================================
+    // 1. 內建高解析度 SVG 熱血電競圖標組
+    // ==========================================
+
+    const LogoIcon = () => (
+      <svg className="w-14 h-14 md:w-16 md:h-16 animate-spin-slow text-red-500 drop-shadow-[0_0_15px_rgba(239,68,68,0.7)]" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M50 5C25.1 5 5 25.1 5 50C5 74.9 25.1 95 50 95C74.9 95 95 74.9 95 50C95 25.1 74.9 5 50 5ZM50 15C56.2 15 62.1 16.7 67.3 19.7L58.5 35C55.9 33.7 53.1 33 50 33C40.6 33 33 40.6 33 50C33 53.1 33.7 55.9 35 58.5L19.7 67.3C16.7 62.1 15 56.2 15 50C15 30.7 30.7 15 50 15ZM50 85C43.8 85 37.9 83.3 32.7 80.3L41.5 65C44.1 66.3 46.9 67 50 67C59.4 67 67 59.4 67 50C67 46.9 66.3 44.1 65 41.5L80.3 32.7C83.3 37.9 85 43.8 85 50C85 69.3 69.3 85 50 85Z" fill="currentColor" />
+        <path d="M50 38C43.4 38 38 43.4 38 50C38 56.6 43.4 62 50 62C56.6 62 62 56.6 62 50C62 43.4 56.6 38 50 38ZM50 46C52.2 46 54 47.8 54 50C54 52.2 52.2 54 50 54C47.8 54 46 52.2 46 50C46 47.8 47.8 46 50 46Z" fill="#FBBF24" />
+        <path d="M50 5L58 18L42 18L50 5Z" fill="#EF4444" />
+        <path d="M50 95L42 82L58 82L50 95Z" fill="#3B82F6" />
+      </svg>
+    );
+
+    const SpinIcon = () => (
+      <svg className="w-6 h-6 animate-spin text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 6H16" />
+      </svg>
+    );
+
+    const BurstIcon = () => (
+      <svg className="w-6 h-6 text-red-500 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 10V3L4 14h7v7l9-11h-7z" />
+      </svg>
+    );
+
+    const OverIcon = () => (
+      <svg className="w-6 h-6 text-orange-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M14 5l7 7m0 0l-7 7m7-7H3" />
+      </svg>
+    );
+
+    const ExtremeIcon = () => (
+      <svg className="w-6 h-6 text-yellow-400 animate-bounce" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+      </svg>
+    );
+
+    const UndoIcon = () => (
+      <svg className="w-5 h-5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12.066 11.2a1 1 0 000 1.6l5.334 4A1 1 0 0019 16V8a1 1 0 00-1.6-.8l-5.334 4zM4.066 11.2a1 1 0 000 1.6l5.334 4A1 1 0 0011 16V8a1 1 0 00-1.6-.8l-5.334 4z" />
+      </svg>
+    );
+
+    // ==========================================
+    // 2. 主程式入口
+    // ==========================================
+    function App() {
+      const [view, setView] = useState('setup'); // setup | bracket | scoring
+      const [bracketType, setBracketType] = useState('single'); // single | double
+      const [playerInput, setPlayerInput] = useState('');
+      const [bracket, setBracket] = useState(null);
+      const [activeMatchId, setActiveMatchId] = useState(null);
+      
+      // 計分板專用狀態
+      const [p1Score, setP1Score] = useState(0);
+      const [p2Score, setP2Score] = useState(0);
+      const [scoreLog, setScoreLog] = useState([]); // 用於「裁判按錯了」
+      const [scoreShake, setScoreShake] = useState({ p1: false, p2: false });
+      const [showNotification, setShowNotification] = useState(null); 
+
+      // 雙淘汰制下的分頁切換
+      const [doubleElimTab, setDoubleElimTab] = useState('winners'); // winners | losers | grand
+
+      // 自訂防阻擋的確認彈窗狀態 (取代 window.confirm)
+      const [showResetConfirm, setShowResetConfirm] = useState(false);
+      const [resetTarget, setResetTarget] = useState(null); // 'home' | 'cancel_match'
+
+      // ==========================================
+      // 3. 賽程表算法 (含完美的 BYE 種子選手處理)
+      // ==========================================
+      const getNextPowerOfTwo = (n) => {
+        return Math.max(4, Math.pow(2, Math.ceil(Math.log2(n))));
+      };
+
+      // 單淘汰賽程
+      const generateSingleBracket = (shuffledPlayers) => {
+        const N = shuffledPlayers.length;
+        const P = getNextPowerOfTwo(N);
+        const B = P - N; // 種子數量
+
+        const initialNodes = [];
+        let pIndex = 0;
+        let bIndex = 0;
+        for (let i = 0; i < P; i++) {
+          if (i % 2 === 1 && bIndex < B) {
+            initialNodes.push("BYE");
+            bIndex++;
+          } else {
+            initialNodes.push(shuffledPlayers[pIndex] || "BYE");
+            pIndex++;
+          }
+        }
+
+        const matches = {};
+        const rounds = [];
+        const k = Math.log2(P);
+
+        for (let r = 1; r <= k; r++) {
+          const matchCount = P / Math.pow(2, r);
+          const roundMatches = [];
+          for (let m = 0; m < matchCount; m++) {
+            const matchId = `S_R${r}_M${m}`;
+            const nextMatchId = r < k ? `S_R${r+1}_M${Math.floor(m/2)}` : null;
+            const nextMatchSlot = r < k ? (m % 2 === 0 ? 'player1' : 'player2') : null;
+
+            matches[matchId] = {
+              id: matchId,
+              type: 'S',
+              round: r,
+              matchIndex: m,
+              player1: r === 1 ? initialNodes[2 * m] : 'PENDING',
+              player2: r === 1 ? initialNodes[2 * m + 1] : 'PENDING',
+              score1: 0,
+              score2: 0,
+              winner: null,
+              loser: null,
+              nextMatchId,
+              nextMatchSlot
+            };
+            roundMatches.push(matchId);
+          }
+          rounds.push({ name: `第 ${r} 輪`, matchIds: roundMatches });
+        }
+
+        for (let m = 0; m < P / 2; m++) {
+          checkAndAutoAdvance(matches, `S_R1_M${m}`);
+        }
+
+        return {
+          type: 'single',
+          players: shuffledPlayers,
+          matches,
+          rounds
+        };
+      };
+
+      // 雙淘汰賽程
+      const generateDoubleBracket = (shuffledPlayers) => {
+        const N = shuffledPlayers.length;
+        const P = getNextPowerOfTwo(N);
+        const B = P - N;
+
+        const initialNodes = [];
+        let pIndex = 0;
+        let bIndex = 0;
+        for (let i = 0; i < P; i++) {
+          if (i % 2 === 1 && bIndex < B) {
+            initialNodes.push("BYE");
+            bIndex++;
+          } else {
+            initialNodes.push(shuffledPlayers[pIndex] || "BYE");
+            pIndex++;
+          }
+        }
+
+        const matches = {};
+        const rounds = [];
+        const losersRounds = [];
+        const k = Math.log2(P);
+
+        // 1. 勝部 (Winners Bracket)
+        for (let r = 1; r <= k; r++) {
+          const matchCount = P / Math.pow(2, r);
+          const roundMatches = [];
+          for (let m = 0; m < matchCount; m++) {
+            const matchId = `WB_R${r}_M${m}`;
+            const nextMatchId = r < k ? `WB_R${r+1}_M${Math.floor(m/2)}` : `GF_M1`;
+            const nextMatchSlot = r < k ? (m % 2 === 0 ? 'player1' : 'player2') : 'player1';
+
+            let loserMatchId = null;
+            let loserMatchSlot = 'player1';
+            if (r === 1) {
+              loserMatchId = `LB_R1_M${Math.floor(m/2)}`;
+              loserMatchSlot = m % 2 === 0 ? 'player1' : 'player2';
+            } else {
+              loserMatchId = `LB_R${2 * r - 2}_M${m}`;
+              loserMatchSlot = 'player2';
+            }
+
+            matches[matchId] = {
+              id: matchId,
+              type: 'WB',
+              round: r,
+              matchIndex: m,
+              player1: r === 1 ? initialNodes[2 * m] : 'PENDING',
+              player2: r === 1 ? initialNodes[2 * m + 1] : 'PENDING',
+              score1: 0,
+              score2: 0,
+              winner: null,
+              loser: null,
+              nextMatchId,
+              nextMatchSlot,
+              loserMatchId,
+              loserMatchSlot
+            };
+            roundMatches.push(matchId);
+          }
+          rounds.push({ name: `勝部第 ${r} 輪`, matchIds: roundMatches });
+        }
+
+        // 2. 敗部 (Losers Bracket)
+        const numLbRounds = 2 * k - 2;
+        for (let lr = 1; lr <= numLbRounds; lr++) {
+          const roundMatches = [];
+          const step = Math.floor((lr - 1) / 2) + 2;
+          const matchCount = P / Math.pow(2, step);
+
+          for (let m = 0; m < matchCount; m++) {
+            const matchId = `LB_R${lr}_M${m}`;
+            let nextMatchId = null;
+            let nextMatchSlot = 'player1';
+
+            if (lr === numLbRounds) {
+              nextMatchId = `GF_M1`;
+              nextMatchSlot = 'player2';
+            } else if (lr % 2 === 1) {
+              nextMatchId = `LB_R${lr+1}_M${m}`;
+              nextMatchSlot = 'player1';
+            } else {
+              nextMatchId = `LB_R${lr+1}_M${Math.floor(m/2)}`;
+              nextMatchSlot = m % 2 === 0 ? 'player1' : 'player2';
+            }
+
+            matches[matchId] = {
+              id: matchId,
+              type: 'LB',
+              round: lr,
+              matchIndex: m,
+              player1: 'PENDING',
+              player2: 'PENDING',
+              score1: 0,
+              score2: 0,
+              winner: null,
+              loser: null,
+              nextMatchId,
+              nextMatchSlot
+            };
+            roundMatches.push(matchId);
+          }
+          losersRounds.push({ name: `敗部第 ${lr} 輪`, matchIds: roundMatches });
+        }
+
+        // 3. 總決賽 (Grand Finals)
+        matches[`GF_M1`] = {
+          id: `GF_M1`,
+          type: 'GF1',
+          round: 1,
+          matchIndex: 0,
+          player1: 'PENDING',
+          player2: 'PENDING',
+          score1: 0,
+          score2: 0,
+          winner: null,
+          loser: null,
+          nextMatchId: null,
+          nextMatchSlot: null
+        };
+
+        matches[`GF_M2`] = {
+          id: `GF_M2`,
+          type: 'GF2',
+          round: 2,
+          matchIndex: 0,
+          player1: 'PENDING',
+          player2: 'PENDING',
+          score1: 0,
+          score2: 0,
+          winner: null,
+          loser: null,
+          nextMatchId: null,
+          nextMatchSlot: null
+        };
+
+        for (let m = 0; m < P / 2; m++) {
+          checkAndAutoAdvance(matches, `WB_R1_M${m}`);
+        }
+
+        return {
+          type: 'double',
+          players: shuffledPlayers,
+          matches,
+          rounds,
+          losersRounds,
+          grandFinals: { name: '總決賽', matchIds: ['GF_M1', 'GF_M2'] }
+        };
+      };
+
+      // 自動晉級處理
+      const checkAndAutoAdvance = (currentMatches, matchId) => {
+        const match = currentMatches[matchId];
+        if (!match || match.winner) return;
+
+        const p1 = match.player1;
+        const p2 = match.player2;
+
+        if (p1 === "BYE" && p2 === "BYE") {
+          match.winner = "BYE";
+          match.loser = "BYE";
+          match.score1 = 0;
+          match.score2 = 0;
+          advanceWinner(currentMatches, matchId, "BYE", "BYE");
+        } else if (p1 === "BYE" && p2 && p2 !== "PENDING") {
+          match.winner = p2;
+          match.loser = "BYE";
+          match.score1 = 0;
+          match.score2 = 4;
+          advanceWinner(currentMatches, matchId, p2, "BYE");
+        } else if (p2 === "BYE" && p1 && p1 !== "PENDING") {
+          match.winner = p1;
+          match.loser = "BYE";
+          match.score1 = 4;
+          match.score2 = 0;
+          advanceWinner(currentMatches, matchId, p1, "BYE");
+        }
+      };
+
+      // 推進贏家與落敗者
+      const advanceWinner = (currentMatches, matchId, winnerName, loserName) => {
+        const match = currentMatches[matchId];
+        if (!match) return;
+
+        if (match.nextMatchId) {
+          const nextMatch = currentMatches[match.nextMatchId];
+          if (nextMatch) {
+            if (match.nextMatchSlot === 'player1') {
+              nextMatch.player1 = winnerName;
+            } else {
+              nextMatch.player2 = winnerName;
+            }
+            checkAndAutoAdvance(currentMatches, match.nextMatchId);
+          }
+        }
+
+        if (match.loserMatchId && loserName) {
+          const loserMatch = currentMatches[match.loserMatchId];
+          if (loserMatch) {
+            if (match.loserMatchSlot === 'player1') {
+              loserMatch.player1 = loserName;
+            } else {
+              loserMatch.player2 = loserName;
+            }
+            checkAndAutoAdvance(currentMatches, match.loserMatchId);
+          }
+        }
+      };
+
+      // 啟動賽程表
+      const handleStartTournament = () => {
+        const names = playerInput
+          .split(/[\n,，]+/)
+          .map(n => n.trim())
+          .filter(n => n.length > 0);
+
+        if (names.length < 2) {
+          triggerNotification("請輸入至少 2 位參賽勇士！");
+          return;
+        }
+
+        // 打亂名字
+        const shuffled = [...names].sort(() => Math.random() - 0.5);
+
+        let newBracket;
+        if (bracketType === 'single') {
+          newBracket = generateSingleBracket(shuffled);
+        } else {
+          newBracket = generateDoubleBracket(shuffled);
+        }
+
+        setBracket(newBracket);
+        setView('bracket');
+      };
+
+      // ==========================================
+      // 4. 計分板與裁判悔改邏輯
+      // ==========================================
+      const handleOpenScoring = (matchId) => {
+        const match = bracket.matches[matchId];
+        if (!match || match.player1 === 'PENDING' || match.player2 === 'PENDING' || match.player1 === 'BYE' || match.player2 === 'BYE') {
+          return;
+        }
+        
+        setActiveMatchId(matchId);
+        setP1Score(match.score1 || 0);
+        setP2Score(match.score2 || 0);
+        setScoreLog([]);
+        setView('scoring');
+      };
+
+      const addScore = (playerNum, points, typeName) => {
+        if (p1Score >= 4 || p2Score >= 4) return;
+
+        if (playerNum === 1) {
+          const newScore = p1Score + points;
+          setP1Score(newScore);
+          setScoreShake({ ...scoreShake, p1: true });
+          setTimeout(() => setScoreShake(s => ({ ...s, p1: false })), 300);
+          setScoreLog([...scoreLog, { player: 1, points, type: typeName }]);
+        } else {
+          const newScore = p2Score + points;
+          setP2Score(newScore);
+          setScoreShake({ ...scoreShake, p2: true });
+          setTimeout(() => setScoreShake(s => ({ ...s, p2: false })), 300);
+          setScoreLog([...scoreLog, { player: 2, points, type: typeName }]);
+        }
+      };
+
+      const handleUndo = () => {
+        if (scoreLog.length === 0) {
+          triggerNotification("目前沒有計分歷史可撤銷！");
+          return;
+        }
+
+        const lastAction = scoreLog[scoreLog.length - 1];
+        if (lastAction.player === 1) {
+          setP1Score(Math.max(0, p1Score - lastAction.points));
+        } else {
+          setP2Score(Math.max(0, p2Score - lastAction.points));
+        }
+
+        setScoreLog(scoreLog.slice(0, -1));
+        triggerNotification(`⏪ 裁判撤銷上一步：${lastAction.player === 1 ? 'A 選手' : 'B 選手'} ${lastAction.type}`);
+      };
+
+      const handleConfirmMatchResult = () => {
+        const matchId = activeMatchId;
+        const match = bracket.matches[matchId];
+        
+        const finalWinner = p1Score >= 4 ? match.player1 : match.player2;
+        const finalLoser = p1Score >= 4 ? match.player2 : match.player1;
+
+        const updatedMatches = { ...bracket.matches };
+        
+        updatedMatches[matchId] = {
+          ...match,
+          score1: p1Score,
+          score2: p2Score,
+          winner: finalWinner,
+          loser: finalLoser
+        };
+
+        if (matchId === 'GF_M1') {
+          if (finalWinner === match.player2) {
+            triggerNotification("💥 敗部逆襲！總決賽賽制重置 (Bracket Reset)！終極之戰降臨！");
+            updatedMatches['GF_M2'].player1 = match.player1; // 勝部冠軍
+            updatedMatches['GF_M2'].player2 = match.player2; // 敗部冠軍
+          } else {
+            updatedMatches['GF_M1'].winner = finalWinner;
+          }
+        } else {
+          advanceWinner(updatedMatches, matchId, finalWinner, finalLoser);
+        }
+
+        setBracket({
+          ...bracket,
+          matches: updatedMatches
+        });
+
+        setView('bracket');
+        setActiveMatchId(null);
+      };
+
+      // 觸發自訂通知
+      const triggerNotification = (msg) => {
+        setShowNotification(msg);
+        setTimeout(() => {
+          setShowNotification(null);
+        }, 3500);
+      };
+
+      // 取得冠軍
+      const getGrandChampion = () => {
+        if (!bracket) return null;
+        if (bracket.type === 'single') {
+          const finalRound = bracket.rounds[bracket.rounds.length - 1];
+          const finalMatchId = finalRound.matchIds[0];
+          return bracket.matches[finalMatchId].winner;
+        } else {
+          const gf2 = bracket.matches['GF_M2'];
+          const gf1 = bracket.matches['GF_M1'];
+          if (gf2 && gf2.winner) return gf2.winner;
+          if (gf1 && gf1.winner && gf1.winner === gf1.player1) return gf1.winner;
+          return null;
+        }
+      };
+
+      const grandChampion = getGrandChampion();
+
+      // ==========================================
+      // 5. 阻擋預防：整合式安全 Modal 控制
+      // ==========================================
+      const requestReset = (target) => {
+        setResetTarget(target);
+        setShowResetConfirm(true);
+      };
+
+      const confirmReset = () => {
+        setShowResetConfirm(false);
+        if (resetTarget === 'home') {
+          setView('setup');
+          setBracket(null);
+        } else if (resetTarget === 'cancel_match') {
+          setView('bracket');
+          setActiveMatchId(null);
+        }
+        setResetTarget(null);
+      };
+
+      return (
+        <div className="container mx-auto px-4 max-w-6xl mt-4">
+          
+          {/* 發光流彩頂部裝飾 */}
+          <header className="text-center py-6 select-none animate-fade-in">
+            <div className="flex justify-center items-center space-x-3 mb-2">
+              <LogoIcon />
+              <h1 className="text-3xl md:text-5xl font-black tracking-wider bg-gradient-to-r from-red-500 via-orange-400 to-yellow-400 bg-clip-text text-transparent drop-shadow-[0_2px_10px_rgba(239,68,68,0.3)] italic">
+                BEYBLADE ARENA
+              </h1>
+            </div>
+            <p className="text-xs md:text-sm tracking-widest text-slate-400 uppercase font-bold">
+              🔥 戰鬥陀螺極限爭霸系統 · 3, 2, 1, Go Shoot! 🔥
+            </p>
+          </header>
+
+          {/* 熱血自訂飄移通知 */}
+          {showNotification && (
+            <div className="fixed top-8 left-1/2 transform -translate-x-1/2 z-50 bg-gradient-to-r from-red-600 to-orange-600 px-6 py-4 rounded-2xl shadow-[0_0_20px_rgba(239,68,68,0.6)] border-2 border-yellow-400 animate-bounce flex items-center">
+              <span className="font-black text-white text-sm md:text-base tracking-wide">📢 {showNotification}</span>
+            </div>
+          )}
+
+          {/* ==========================================
+              A. 介面：選手註冊登記頁
+             ========================================== */}
+          {view === 'setup' && (
+            <div className="max-w-2xl mx-auto bg-slate-900/90 border-2 border-red-600/30 rounded-3xl p-6 md:p-8 shadow-[0_0_30px_rgba(239,68,68,0.15)] relative overflow-hidden animate-scale-up">
+              <div className="absolute top-0 right-0 w-24 h-24 bg-red-600/10 rounded-full blur-2xl" />
+              <div className="absolute bottom-0 left-0 w-24 h-24 bg-blue-600/10 rounded-full blur-2xl" />
+
+              <h2 className="text-xl md:text-2xl font-black text-red-500 mb-6 flex items-center border-b-2 border-red-600/20 pb-3 italic uppercase tracking-wider">
+                ⚡ 選手備戰報到處
+              </h2>
+
+              {/* 賽制選擇 */}
+              <div className="mb-6">
+                <label className="block text-sm font-black text-slate-300 mb-3 tracking-wider">
+                  選擇對戰賽制：
+                </label>
+                <div className="grid grid-cols-2 gap-4">
+                  <button
+                    type="button"
+                    onClick={() => setBracketType('single')}
+                    className={`py-4 px-6 rounded-2xl font-black transition-all duration-300 border-2 flex flex-col items-center justify-center ${
+                      bracketType === 'single'
+                        ? 'bg-gradient-to-r from-red-600 to-orange-600 border-yellow-400 shadow-[0_0_15px_rgba(239,68,68,0.4)] text-white'
+                        : 'bg-slate-800 border-slate-700 text-slate-400 hover:border-red-500/50'
+                    }`}
+                  >
+                    <span className="text-base md:text-lg">🏆 單淘汰制</span>
+                    <span className="text-[10px] md:text-xs font-normal mt-1 opacity-80">一戰判定淘汰</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setBracketType('double')}
+                    className={`py-4 px-6 rounded-2xl font-black transition-all duration-300 border-2 flex flex-col items-center justify-center ${
+                      bracketType === 'double'
+                        ? 'bg-gradient-to-r from-blue-600 to-cyan-600 border-cyan-400 shadow-[0_0_15px_rgba(59,130,246,0.4)] text-white'
+                        : 'bg-slate-800 border-slate-700 text-slate-400 hover:border-blue-500/50'
+                    }`}
+                  >
+                    <span className="text-base md:text-lg">🔥 雙淘汰制</span>
+                    <span className="text-[10px] md:text-xs font-normal mt-1 opacity-80">敗部復活再挑戰</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* 手動輸入框 */}
+              <div className="mb-8">
+                <label className="block text-sm font-black text-slate-300 mb-2 tracking-wider">
+                  手動輸入陀螺勇士名單 (每行輸入一位選手)：
+                </label>
+                <textarea
+                  value={playerInput}
+                  onChange={(e) => setPlayerInput(e.target.value)}
+                  placeholder="選手A&#10;選手B&#10;選手C"
+                  rows={8}
+                  className="w-full bg-slate-950 border-2 border-slate-700 rounded-2xl p-4 text-white focus:outline-none focus:border-red-500 font-mono text-base placeholder-slate-700 transition-colors"
+                />
+                <div className="flex justify-between items-center mt-2 text-[11px] text-slate-500 px-1">
+                  <span>系統會自動過濾多餘空格</span>
+                  <span className="text-red-400 font-bold">⚠️ 當人數為奇數時，將自動配置首輪種子晉級資格！</span>
+                </div>
+              </div>
+
+              {/* 推進按鈕 */}
+              <button
+                type="button"
+                onClick={handleStartTournament}
+                className="w-full py-4 bg-gradient-to-r from-red-600 via-orange-500 to-yellow-500 hover:from-red-500 hover:to-yellow-400 text-white font-black text-lg md:text-xl rounded-2xl shadow-[0_4px_20px_rgba(239,68,68,0.4)] tracking-widest transition-all duration-300 transform active:scale-[0.98] border-2 border-yellow-300/40"
+              >
+                🔥 進入競技場 · 打亂產生賽程表 🔥
+              </button>
+            </div>
+          )}
+
+          {/* ==========================================
+              B. 介面：賽程表主畫面
+             ========================================== */}
+          {view === 'bracket' && bracket && (
+            <div className="animate-fade-in">
+              
+              {/* 大會核心看板 */}
+              <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 mb-6 flex flex-col md:flex-row items-center justify-between gap-4 shadow-xl">
+                <div className="flex items-center space-x-4">
+                  <div className="p-3 bg-red-600/10 rounded-xl border border-red-500/20">
+                    <span className="text-2xl">🔥</span>
+                  </div>
+                  <div>
+                    <h3 className="font-black text-lg text-slate-200">
+                      賽事：{bracket.type === 'single' ? '🏆 經典單淘汰賽' : '🔥 極限雙淘汰 (含敗部復活)'}
+                    </h3>
+                    <p className="text-xs text-slate-400">
+                      登記勇士：<span className="text-yellow-400 font-bold">{bracket.players.length}</span> 位 · 
+                      大會狀態：{grandChampion ? <span className="text-green-400 font-bold">🎉 全面完賽！</span> : <span className="text-red-400 font-bold">⚔️ 決鬥火熱進行中</span>}
+                    </p>
+                  </div>
+                </div>
+
+                {/* 冠軍頒獎台 */}
+                {grandChampion && (
+                  <div className="bg-gradient-to-r from-yellow-500/20 via-amber-500/10 to-yellow-500/20 border-2 border-yellow-400 rounded-2xl px-6 py-3 flex items-center space-x-3 animate-pulse shadow-[0_0_15px_rgba(245,158,11,0.3)]">
+                    <span className="text-3xl">👑</span>
+                    <div>
+                      <div className="text-xs font-black text-yellow-400 uppercase tracking-widest">大會最终總冠軍</div>
+                      <div className="text-lg font-black text-white drop-shadow">{grandChampion}</div>
+                    </div>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => requestReset('home')}
+                  className="bg-slate-800 hover:bg-red-950 hover:text-red-400 hover:border-red-800 px-5 py-2.5 rounded-xl text-xs font-black transition-all border border-slate-700"
+                >
+                  ↩️ 返回首頁並重置
+                </button>
+              </div>
+
+              {/* 雙淘汰的分組頁籤 */}
+              {bracket.type === 'double' && (
+                <div className="flex justify-center mb-8">
+                  <div className="bg-slate-900 border border-slate-800 p-1.5 rounded-2xl flex space-x-1 shadow-2xl w-full max-w-xl">
+                    <button
+                      type="button"
+                      onClick={() => setDoubleElimTab('winners')}
+                      className={`flex-1 py-3 px-4 rounded-xl text-sm font-black transition-all ${
+                        doubleElimTab === 'winners'
+                          ? 'bg-gradient-to-r from-red-600 to-orange-600 text-white shadow-lg'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      🏆 勝部賽程 (WB)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDoubleElimTab('losers')}
+                      className={`flex-1 py-3 px-4 rounded-xl text-sm font-black transition-all ${
+                        doubleElimTab === 'losers'
+                          ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-lg'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      💀 敗部復活賽 (LB)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDoubleElimTab('grand')}
+                      className={`flex-1 py-3 px-4 rounded-xl text-sm font-black transition-all ${
+                        doubleElimTab === 'grand'
+                          ? 'bg-gradient-to-r from-yellow-600 to-amber-500 text-white shadow-lg'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      👑 巔峰總決賽
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* 1. 單淘汰賽程架構圖 */}
+              {bracket.type === 'single' && (
+                <div className="flex flex-row space-x-8 overflow-x-auto pb-8 justify-start lg:justify-center items-start">
+                  {bracket.rounds.map((round, rIndex) => (
+                    <div key={rIndex} className="flex-shrink-0 w-72 flex flex-col space-y-6">
+                      <div className="bg-slate-900/90 border border-slate-800 py-3 px-4 rounded-xl text-center shadow-md">
+                        <span className="text-red-500 font-black text-sm tracking-wider italic block">
+                          ⚡ {round.name}
+                        </span>
+                        <span className="text-[10px] text-slate-500 uppercase mt-0.5 block">
+                          {round.matchIds.length} 組激烈對決
+                        </span>
+                      </div>
+
+                      <div className="flex flex-col justify-around space-y-4">
+                        {round.matchIds.map((mId) => (
+                          <MatchCard
+                            key={mId}
+                            match={bracket.matches[mId]}
+                            onPlay={handleOpenScoring}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* 2. 雙淘汰勝部圖 */}
+              {bracket.type === 'double' && doubleElimTab === 'winners' && (
+                <div className="flex flex-row space-x-8 overflow-x-auto pb-8 justify-start lg:justify-center items-start">
+                  {bracket.rounds.map((round, rIndex) => (
+                    <div key={rIndex} className="flex-shrink-0 w-72 flex flex-col space-y-6">
+                      <div className="bg-slate-900/90 border border-slate-800 py-3 px-4 rounded-xl text-center shadow-md">
+                        <span className="text-red-500 font-black text-sm tracking-wider italic block">
+                          ⚡ {round.name}
+                        </span>
+                      </div>
+                      <div className="flex flex-col justify-around space-y-4">
+                        {round.matchIds.map((mId) => (
+                          <MatchCard
+                            key={mId}
+                            match={bracket.matches[mId]}
+                            onPlay={handleOpenScoring}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* 3. 雙淘汰敗部圖 */}
+              {bracket.type === 'double' && doubleElimTab === 'losers' && (
+                <div className="flex flex-row space-x-8 overflow-x-auto pb-8 justify-start items-start">
+                  {bracket.losersRounds.map((round, rIndex) => (
+                    <div key={rIndex} className="flex-shrink-0 w-72 flex flex-col space-y-6">
+                      <div className="bg-slate-900/90 border border-slate-800 py-3 px-4 rounded-xl text-center shadow-md">
+                        <span className="text-blue-400 font-black text-sm tracking-wider italic block">
+                          💀 {round.name}
+                        </span>
+                      </div>
+                      <div className="flex flex-col justify-around space-y-4">
+                        {round.matchIds.map((mId) => (
+                          <MatchCard
+                            key={mId}
+                            match={bracket.matches[mId]}
+                            onPlay={handleOpenScoring}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* 4. 雙淘汰總決賽 */}
+              {bracket.type === 'double' && doubleElimTab === 'grand' && (
+                <div className="max-w-xl mx-auto py-8">
+                  <div className="text-center mb-8">
+                    <h2 className="text-2xl md:text-3xl font-black italic bg-gradient-to-r from-yellow-500 to-red-500 bg-clip-text text-transparent mb-2">
+                      🏆 巔峰決賽 (GRAND FINALS)
+                    </h2>
+                    <p className="text-xs text-slate-400">
+                      勝部不敗者 vs 敗部浴火者！敗部冠軍需要連贏「兩場」才能奪得總冠軍！
+                    </p>
+                  </div>
+
+                  <div className="flex flex-col space-y-8 items-center justify-center">
+                    <div className="w-full max-w-sm">
+                      <div className="text-center text-[10px] font-black text-slate-400 mb-2 uppercase tracking-widest">
+                        ⚔️ 總決賽第一局 (GF Match 1)
+                      </div>
+                      <MatchCard
+                        match={bracket.matches['GF_M1']}
+                        onPlay={handleOpenScoring}
+                      />
+                    </div>
+
+                    {/* Bracket Reset 觸發 */}
+                    {bracket.matches['GF_M1'].winner === bracket.matches['GF_M1'].player2 && (
+                      <div className="w-full max-w-sm border-t border-red-500/20 pt-8">
+                        <div className="text-center text-[10px] font-black text-red-500 mb-2 uppercase tracking-widest animate-pulse">
+                          💥 戰力重置！終極決勝局 (GF Match 2)
+                        </div>
+                        <MatchCard
+                          match={bracket.matches['GF_M2']}
+                          onPlay={handleOpenScoring}
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+            </div>
+          )}
+
+          {/* ==========================================
+              C. 介面：超熱血實時計分台
+             ========================================== */}
+          {view === 'scoring' && activeMatchId && bracket && (
+            <div className="max-w-5xl mx-auto bg-slate-950 border-4 border-red-600 rounded-3xl p-6 md:p-10 shadow-[0_0_50px_rgba(239,68,68,0.3)] relative overflow-hidden animate-scale-up">
+              
+              <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-red-950/20 via-transparent to-transparent pointer-events-none" />
+
+              <div className="text-center mb-8 relative z-10">
+                <span className="bg-red-600 text-white font-black text-xs px-4 py-1.5 rounded-full uppercase tracking-widest italic animate-pulse">
+                  🔴 LIVE MATCH · 先拿 4 分制
+                </span>
+                <h2 className="text-lg md:text-xl font-bold text-slate-400 mt-3">
+                  {bracket.matches[activeMatchId].type === 'WB' && '🏆 勝部挑戰組'}
+                  {bracket.matches[activeMatchId].type === 'LB' && '💀 敗部復活組'}
+                  {bracket.matches[activeMatchId].type === 'S' && '🏆 經典淘汰組'}
+                  {bracket.matches[activeMatchId].type.startsWith('GF') && '👑 總決賽巔峰對決'} 
+                  - 第 {bracket.matches[activeMatchId].matchIndex + 1} 戰
+                </h2>
+              </div>
+
+              {/* 分數與對決選手 */}
+              <div className="grid grid-cols-1 md:grid-cols-11 items-center gap-6 relative z-10 mb-10">
+                
+                {/* 選手 A (藍方) */}
+                <div className="md:col-span-4 text-center p-6 bg-slate-900/90 rounded-2xl border-2 border-blue-500/30 shadow-lg relative overflow-hidden">
+                  <div className="absolute top-0 left-0 h-1.5 w-full bg-blue-500" />
+                  <span className="text-xs font-black text-blue-400 uppercase tracking-widest block mb-1">PLAYER A</span>
+                  <h3 className="text-xl md:text-2xl font-black text-white truncate">
+                    {bracket.matches[activeMatchId].player1}
+                  </h3>
+                </div>
+
+                {/* 比分牌 */}
+                <div className="md:col-span-3 text-center flex flex-col items-center justify-center">
+                  <div className="flex items-center justify-center space-x-6 bg-slate-900 border-2 border-slate-800 px-6 py-4 rounded-3xl shadow-inner">
+                    <span className={`text-6xl font-black transition-transform ${p1Score >= 4 ? 'text-green-400' : 'text-blue-400'} ${scoreShake.p1 ? 'animate-bounce scale-110' : ''}`}>
+                      {p1Score}
+                    </span>
+                    <span className="text-3xl font-bold text-slate-600">:</span>
+                    <span className={`text-6xl font-black transition-transform ${p2Score >= 4 ? 'text-green-400' : 'text-red-500'} ${scoreShake.p2 ? 'animate-bounce scale-110' : ''}`}>
+                      {p2Score}
+                    </span>
+                  </div>
+                  
+                  {(p1Score >= 4 || p2Score >= 4) && (
+                    <div className="mt-4 bg-green-500 text-slate-950 text-xs font-black px-4 py-1 rounded-full animate-bounce">
+                      🎉 決鬥分出勝負！
+                    </div>
+                  )}
+                </div>
+
+                {/* 選手 B (紅方) */}
+                <div className="md:col-span-4 text-center p-6 bg-slate-900/90 rounded-2xl border-2 border-red-500/30 shadow-lg relative overflow-hidden">
+                  <div className="absolute top-0 left-0 h-1.5 w-full bg-red-500" />
+                  <span className="text-xs font-black text-red-400 uppercase tracking-widest block mb-1">PLAYER B</span>
+                  <h3 className="text-xl md:text-2xl font-black text-white truncate">
+                    {bracket.matches[activeMatchId].player2}
+                  </h3>
+                </div>
+
+              </div>
+
+              {/* 戰略計分控制按鈕 */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8 relative z-10">
+                
+                {/* A 選手控制區 */}
+                <div className="bg-slate-900/60 p-4 md:p-6 rounded-2xl border border-blue-500/20">
+                  <div className="text-center font-black text-blue-400 mb-4 border-b border-blue-500/10 pb-2">
+                    🔵 增加 {bracket.matches[activeMatchId].player1} 的得分
+                  </div>
+                  
+                  <div className="grid grid-cols-2 gap-3">
+                    <ScoreButton
+                      label="轉停勝利"
+                      points={1}
+                      icon={<SpinIcon />}
+                      color="hover:border-blue-500 hover:bg-blue-950/30"
+                      pointsBadge="bg-blue-500/20 text-blue-400"
+                      disabled={p1Score >= 4 || p2Score >= 4}
+                      onClick={() => addScore(1, 1, "轉停勝利")}
+                    />
+                    <ScoreButton
+                      label="爆破勝利"
+                      points={2}
+                      icon={<BurstIcon />}
+                      color="hover:border-red-500 hover:bg-red-950/30"
+                      pointsBadge="bg-red-500/20 text-red-400"
+                      disabled={p1Score >= 4 || p2Score >= 4}
+                      onClick={() => addScore(1, 2, "爆破勝利")}
+                    />
+                    <ScoreButton
+                      label="擊飛勝利"
+                      points={2}
+                      icon={<OverIcon />}
+                      color="hover:border-orange-500 hover:bg-orange-950/30"
+                      pointsBadge="bg-orange-500/20 text-orange-400"
+                      disabled={p1Score >= 4 || p2Score >= 4}
+                      onClick={() => addScore(1, 2, "擊飛勝利")}
+                    />
+                    <ScoreButton
+                      label="極限勝利"
+                      points={3}
+                      icon={<ExtremeIcon />}
+                      color="hover:border-yellow-500 hover:bg-yellow-950/30 animate-pulse"
+                      pointsBadge="bg-yellow-500/20 text-yellow-400"
+                      disabled={p1Score >= 4 || p2Score >= 4}
+                      onClick={() => addScore(1, 3, "極限勝利")}
+                    />
+                  </div>
+                </div>
+
+                {/* B 選手控制區 */}
+                <div className="bg-slate-900/60 p-4 md:p-6 rounded-2xl border border-red-500/20">
+                  <div className="text-center font-black text-red-400 mb-4 border-b border-red-500/10 pb-2">
+                    🔴 增加 {bracket.matches[activeMatchId].player2} 的得分
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <ScoreButton
+                      label="轉停勝利"
+                      points={1}
+                      icon={<SpinIcon />}
+                      color="hover:border-blue-500 hover:bg-blue-950/30"
+                      pointsBadge="bg-blue-500/20 text-blue-400"
+                      disabled={p1Score >= 4 || p2Score >= 4}
+                      onClick={() => addScore(2, 1, "轉停勝利")}
+                    />
+                    <ScoreButton
+                      label="爆破勝利"
+                      points={2}
+                      icon={<BurstIcon />}
+                      color="hover:border-red-500 hover:bg-red-950/30"
+                      pointsBadge="bg-red-500/20 text-red-400"
+                      disabled={p1Score >= 4 || p2Score >= 4}
+                      onClick={() => addScore(2, 2, "爆破勝利")}
+                    />
+                    <ScoreButton
+                      label="擊飛勝利"
+                      points={2}
+                      icon={<OverIcon />}
+                      color="hover:border-orange-500 hover:bg-orange-950/30"
+                      pointsBadge="bg-orange-500/20 text-orange-400"
+                      disabled={p1Score >= 4 || p2Score >= 4}
+                      onClick={() => addScore(2, 2, "擊飛勝利")}
+                    />
+                    <ScoreButton
+                      label="極限勝利"
+                      points={3}
+                      icon={<ExtremeIcon />}
+                      color="hover:border-yellow-500 hover:bg-yellow-950/30 animate-pulse"
+                      pointsBadge="bg-yellow-500/20 text-yellow-400"
+                      disabled={p1Score >= 4 || p2Score >= 4}
+                      onClick={() => addScore(2, 3, "極限勝利")}
+                    />
+                  </div>
+                </div>
+
+              </div>
+
+              {/* 即時紀錄回顧 */}
+              {scoreLog.length > 0 && (
+                <div className="mt-8 bg-slate-900/50 p-4 rounded-xl border border-slate-850 text-center text-xs text-slate-400">
+                  <span className="font-bold text-slate-300">實時裁判對決日誌：</span>
+                  {scoreLog.map((log, i) => (
+                    <span key={i} className="inline-block mx-1 bg-slate-800 px-2 py-1 rounded">
+                      {log.player === 1 ? 'A' : 'B'}: {log.type} (+{log.points})
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {/* 計分台底層操控欄 */}
+              <div className="mt-8 pt-6 border-t border-slate-800 flex flex-col md:flex-row justify-between items-center gap-4 relative z-10">
+                
+                {/* 裁判悔改鍵 */}
+                <button
+                  type="button"
+                  onClick={handleUndo}
+                  className="w-full md:w-auto px-6 py-3 bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white font-black text-sm rounded-xl transition-all shadow-[0_4px_12px_rgba(245,158,11,0.2)] flex items-center justify-center uppercase tracking-wider"
+                >
+                  <UndoIcon />
+                  裁判按錯了 (復原上一步)
+                </button>
+
+                <div className="flex flex-col md:flex-row space-y-3 md:space-y-0 md:space-x-3 w-full md:w-auto">
+                  <button
+                    type="button"
+                    onClick={() => requestReset('cancel_match')}
+                    className="px-6 py-3 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white rounded-xl text-sm font-black transition-all"
+                  >
+                    ✖️ 取消返回賽程
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={p1Score < 4 && p2Score < 4}
+                    onClick={handleConfirmMatchResult}
+                    className={`px-8 py-3 rounded-xl text-sm font-black tracking-widest transition-all ${
+                      p1Score >= 4 || p2Score >= 4
+                        ? 'bg-gradient-to-r from-green-500 to-emerald-600 text-slate-950 font-extrabold shadow-[0_0_20px_rgba(16,185,129,0.4)] animate-pulse'
+                        : 'bg-slate-800 text-slate-600 cursor-not-allowed border border-slate-700'
+                    }`}
+                  >
+                    🔥 宣告勝利、確認結果！
+                  </button>
+                </div>
+
+              </div>
+
+            </div>
+          )}
+
+          {/* ==========================================
+              D. 熱血自訂：安全防範確認對話盒 (Modal)
+             ========================================== */}
+          {showResetConfirm && (
+            <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+              <div className="bg-slate-900 border-2 border-red-500 rounded-3xl p-6 max-w-md w-full shadow-[0_0_50px_rgba(239,68,68,0.4)] relative overflow-hidden animate-scale-up">
+                
+                <h3 className="text-xl font-black text-red-500 mb-4 italic flex items-center">
+                  ⚠️ 戰略指揮官注意
+                </h3>
+                <p className="text-slate-300 text-sm leading-relaxed mb-6">
+                  {resetTarget === 'home' 
+                    ? '您即將重置當前大會。這將會清除所有參賽勇士與目前的計分進度！確定要退回首頁嗎？' 
+                    : '您即將放棄當前這局決鬥！目前的實時計分進度將完全丟失。確定要取消並返回賽程表嗎？'}
+                </p>
+
+                <div className="flex space-x-3 justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setShowResetConfirm(false)}
+                    className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-400 rounded-xl text-xs font-black transition-all"
+                  >
+                    保留目前資料
+                  </button>
+                  <button
+                    type="button"
+                    onClick={confirmReset}
+                    className="px-6 py-2 bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-500 hover:to-orange-400 text-white rounded-xl text-xs font-black transition-all shadow-[0_4px_12px_rgba(239,68,68,0.3)]"
+                  >
+                    確定！我不後悔
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 頁尾 */}
+          <footer className="text-center mt-12 text-slate-700 text-xs tracking-wider">
+            <p>© 2026 戰鬥陀螺極限熱血賽程大師 · 版權所有</p>
+            <p className="mt-1">SPIN, BURST & WIN! SHATTER THE LIMIT!</p>
+          </footer>
+
+        </div>
+      );
+    }
+
+    // ==========================================
+    // 6. 元件：賽事小卡片
+    // ==========================================
+    function MatchCard({ match, onPlay }) {
+      if (!match) return null;
+
+      const isCompleted = match.winner !== null;
+      const isByeMatch = match.player1 === 'BYE' || match.player2 === 'BYE';
+      
+      const isPlayable = 
+        match.player1 !== 'PENDING' && 
+        match.player2 !== 'PENDING' && 
+        match.player1 !== 'BYE' && 
+        match.player2 !== 'BYE' && 
+        !isCompleted;
+
+      const renderPlayerLine = (playerName, score, isWinner, isLoser) => {
+        if (playerName === 'BYE') {
+          return (
+            <div className="flex justify-between items-center px-3 py-2 bg-slate-950/40 text-slate-600 line-through text-xs font-bold">
+              <span>種子特權 (BYE)</span>
+              <span>-</span>
+            </div>
+          );
+        }
+        if (playerName === 'PENDING') {
+          return (
+            <div className="flex justify-between items-center px-3 py-2 text-slate-500 text-xs italic">
+              <span>等待決鬥對手...</span>
+              <span>-</span>
+            </div>
+          );
+        }
+
+        return (
+          <div className={`flex justify-between items-center px-3 py-2 transition-all ${
+            isWinner ? 'bg-green-500/10 text-green-400 font-black border-l-4 border-green-500' : ''
+          } ${
+            isLoser ? 'text-slate-500 line-through bg-slate-900/30' : ''
+          }`}>
+            <span className="truncate max-w-[150px]">{playerName}</span>
+            <span className={`font-mono text-sm ${isWinner ? 'text-green-400 font-extrabold' : 'text-slate-450'}`}>
+              {score}
+            </span>
+          </div>
+        );
+      };
+
+      return (
+        <div 
+          onClick={() => isPlayable && onPlay(match.id)}
+          className={`bg-slate-900 border rounded-2xl overflow-hidden transition-all duration-300 shadow-lg ${
+            isPlayable 
+              ? 'border-red-500/50 hover:border-red-400 hover:shadow-[0_0_15px_rgba(239,68,68,0.35)] cursor-pointer scale-100 hover:scale-[1.02]' 
+              : 'border-slate-800'
+          } ${
+            isCompleted ? 'opacity-85 border-green-500/30' : ''
+          }`}
+        >
+          <div className="bg-slate-950/80 px-3 py-1.5 flex justify-between items-center text-[10px] border-b border-slate-800">
+            <span className="font-mono text-slate-500">MATCH {match.matchIndex + 1}</span>
+            
+            {isPlayable && (
+              <span className="text-red-500 font-black animate-pulse flex items-center">
+                ⚔️ 點擊開打
+              </span>
+            )}
+            {isCompleted && !isByeMatch && (
+              <span className="text-green-500 font-bold">已完賽</span>
+            )}
+            {isByeMatch && (
+              <span className="text-yellow-500 font-bold">種子自動晉級</span>
+            )}
+            {!isPlayable && !isCompleted && !isByeMatch && (
+              <span className="text-slate-600">等待選手</span>
+            )}
+          </div>
+
+          <div className="divide-y divide-slate-800/50">
+            {renderPlayerLine(
+              match.player1, 
+              match.score1, 
+              match.winner === match.player1 && match.winner !== 'BYE', 
+              match.loser === match.player1
+            )}
+            {renderPlayerLine(
+              match.player2, 
+              match.score2, 
+              match.winner === match.player2 && match.winner !== 'BYE', 
+              match.loser === match.player2
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // ==========================================
+    // 7. 元件：實時計分鍵
+    // ==========================================
+    function ScoreButton({ label, points, icon, color, pointsBadge, disabled, onClick }) {
+      return (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={onClick}
+          className={`p-4 rounded-xl border-2 border-slate-800 bg-slate-950/40 text-left transition-all flex flex-col justify-between h-24 relative ${
+            disabled 
+              ? 'opacity-40 cursor-not-allowed border-slate-800' 
+              : `${color} cursor-pointer active:scale-95`
+          }`}
+        >
+          <div className="flex justify-between items-center w-full">
+            <div className="p-1 rounded-lg bg-slate-900 border border-slate-800">
+              {icon}
+            </div>
+            <span className={`text-xs font-black px-2 py-0.5 rounded ${pointsBadge}`}>
+              +{points} 分
+            </span>
+          </div>
+
+          <div className="text-[11px] font-black text-slate-200 mt-2 tracking-wider">
+            {label}
+          </div>
+        </button>
+      );
+    }
+
+    // ==========================================
+    // 8. 渲染到網頁
+    // ==========================================
+    const container = document.getElementById('root');
+    const root = ReactDOM.createRoot(container);
+    root.render(<App />);
+  </script>
+</body>
+</html>
